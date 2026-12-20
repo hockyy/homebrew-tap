@@ -19,6 +19,7 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - name: Install the public cask
+        id: cask
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
@@ -50,7 +51,16 @@ jobs:
               "https://github.com/hockyy/miteiru/releases/download/v$VERSION/$file" \
               -o "$MITEIRU_SMOKE_LANGUAGE_PACKS/$file"
           done
-          /Applications/Miteiru.app/Contents/MacOS/miteiru
+          # The app writes its report before exiting nonzero on a failed check.
+          status=0
+          /Applications/Miteiru.app/Contents/MacOS/miteiru || status=$?
+          echo "Player exit code $status"
+          if [[ ! -s "$MITEIRU_SMOKE_TEST" ]]; then
+            echo "Missing smoke test results"
+            exit 1
+          fi
+          cat "$MITEIRU_SMOKE_TEST"
+          test "$status" = 0
           python3 - <<'PY'
           import hashlib, json, os
           from pathlib import Path
@@ -80,6 +90,7 @@ jobs:
           print(f"{len(report)} checks passed with eight installed packs and the bundled spoken dictionary")
           PY
       - name: Uninstall the cask
+        if: always() && steps.cask.outcome == 'success'
         run: |
           brew uninstall --cask hockyy/tap/miteiru
           test ! -e /Applications/Miteiru.app
