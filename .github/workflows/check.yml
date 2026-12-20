@@ -42,8 +42,9 @@ jobs:
           export MITEIRU_USER_DATA_DIR="$RUNNER_TEMP/profile"
           export MITEIRU_SMOKE_LANGUAGE_PACKS="$RUNNER_TEMP/packs"
           export MITEIRU_SMOKE_TEST="$RUNNER_TEMP/report.json"
+          export MITEIRU_MUTED=1
           mkdir -p "$MITEIRU_SMOKE_LANGUAGE_PACKS"
-          for name in japanese mandarin cantonese hanzi vietnamese; do
+          for name in japanese mandarin cantonese hanzi vietnamese notes-ja notes-yue notes-zh; do
             file="Miteiru-language-$name.mtrpack"
             curl --fail --location --retry 3 --silent --show-error \
               "https://github.com/hockyy/miteiru/releases/download/v$VERSION/$file" \
@@ -51,7 +52,8 @@ jobs:
           done
           /Applications/Miteiru.app/Contents/MacOS/miteiru
           python3 - <<'PY'
-          import json, os
+          import hashlib, json, os
+          from pathlib import Path
           with open(os.environ["MITEIRU_SMOKE_TEST"]) as f:
               report = json.load(f)
           checks = "page zoom backend store analyzer player youtube mkv scrollWindow aiStream languages".split()
@@ -59,8 +61,23 @@ jobs:
               if report.get(key, {}).get("ok") is not True:
                   raise SystemExit(f"Missing or failed check: {key}")
           assert report["backend"]["value"] == os.environ["VERSION"]
-          assert len(report["languages"]["value"]["packs"]["via"]) == 5
-          print(f"{len(report)} checks passed with all five language packs")
+          resources = Path("/Applications/Miteiru.app/Contents/Resources")
+          manifest = json.loads((resources / "language-packs.json").read_bytes())
+          assert manifest["appVersion"] == os.environ["VERSION"]
+          spoken = next(p for p in manifest["packs"] if p["id"] == "spoken")
+          seed = (resources / "Miteiru-language-spoken.mtrpack").read_bytes()
+          assert hashlib.sha256(seed).hexdigest() == spoken["sha256"]
+          languages = report["languages"]["value"]
+          packs = languages["packs"]
+          expected = "japanese mandarin cantonese hanzi vietnamese notes-ja notes-yue notes-zh".split()
+          assert packs["via"] == dict.fromkeys(expected, "file")
+          assert set(packs["notes"]) == {"notes-ja", "notes-yue", "notes-zh"}
+          assert set(packs["characterWords"]) == {"ja", "yue", "zh", "zhHant"}
+          assert all(packs["characterWords"].values())
+          assert set(languages["spoken"]) == {"japanese", "mandarin", "cantonese"}
+          assert languages["grammar"]["match"] == "N5-62"
+          assert languages["structure"] == "⿰氵青"
+          print(f"{len(report)} checks passed with eight installed packs and the bundled spoken dictionary")
           PY
       - name: Uninstall the cask
         run: |
