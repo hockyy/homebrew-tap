@@ -1,6 +1,6 @@
 cask "miteiru" do
-  version "8.8.1"
-  sha256 "7ae1d9468762d192628f9b0032898dbcaec0841b0279c412d7b7aefc5c1bdf0d"
+  version "8.8.2"
+  sha256 "9d0eddddbb01583992860fe3428153e34fa24a16e60aaf127d7099f840c2159f"
 
   url "https://github.com/hockyy/miteiru/releases/download/v#{version}/Miteiru_#{version}_aarch64.dmg"
   name "Miteiru"
